@@ -1,0 +1,25 @@
+{
+  "scene_name": "S01_open_seabed",
+  "glb_file": "S01_open_seabed.glb",
+  "replaced_shader_materials": 0,
+  "source_coordinate_up": "Y",
+  "preset": "S01_open_seabed",
+  "source_modules": [
+    "stillwater/src/terrain.js",
+    "beautiful-water/src/scene/buoy.js",
+    "beautiful-water/src/scene/environment.js",
+    "tideline/src/flora.js"
+  ],
+  "seed": 42,
+  "dropped_texture_maps": 0,
+  "limitations": [
+    "Static geometry snapshot; upstream GPU deformation, caustics and water shaders are not baked.",
+    "Bump maps and material onBeforeCompile modifications are not exported; texture mapping is approximate.",
+    "The scene layout is an initial asset composition and has not been validated for robot navigation."
+  ],
+  "source_revisions": {
+    "beautiful-water": "830c7f3eee800e84517fdd7341eb62813d2e7ac9",
+    "stillwater": "fd796a9bd9810adff047d1ab0a8386034cc08b3d",
+    "tideline": "7999581dcd61e158e8277d9b54592b45c790e2b3"
+  }
+}

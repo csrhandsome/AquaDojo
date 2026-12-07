@@ -1,0 +1,48 @@
+[project]
+name = "underwater-sim"
+version = "0.1.0"
+description = "Unified underwater robotics simulation, Three.js-to-USD asset pipeline, X-Policy evaluation, and HDF5 VOA data collection platform for Isaac Sim"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "h5py>=3.11.0",
+    "imageio[ffmpeg]>=2.34.0",
+    "msgpack>=1.0.8",
+    "numpy>=1.26.0",
+    "pillow>=10.3.0",
+    "pyyaml>=6.0.1",
+    "trimesh>=4.4.0",
+    "usd-core>=24.8",
+    "websockets>=12.0",
+]
+
+[project.optional-dependencies]
+mujoco = ["mujoco>=3.2,<4"]
+dev = [
+    "pytest>=8.2.0",
+    "ruff>=0.5.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [
+    ".git",
+    "third_party",
+    "XPolicyLab",
+    "Assets",
+    "eval_result",
+    "datasets",
+]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP"]
+ignore = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["converter", "env", "src", "task"]

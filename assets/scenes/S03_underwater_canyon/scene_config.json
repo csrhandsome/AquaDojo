@@ -1,0 +1,21 @@
+{
+  "scene_name": "S03_underwater_canyon",
+  "glb_file": "S03_underwater_canyon.glb",
+  "replaced_shader_materials": 1,
+  "source_coordinate_up": "Y",
+  "preset": "S03_underwater_canyon",
+  "source_modules": [
+    "abyss/src/systems/landmarks.js",
+    "abyss/src/systems/world.js"
+  ],
+  "seed": 42,
+  "dropped_texture_maps": 0,
+  "limitations": [
+    "Static geometry snapshot; upstream GPU deformation, caustics and water shaders are not baked.",
+    "Bump maps and material onBeforeCompile modifications are not exported; texture mapping is approximate.",
+    "The scene layout is an initial asset composition and has not been validated for robot navigation."
+  ],
+  "source_revisions": {
+    "abyss": "baa50005cd5e9d2ed7a043d8d442d30f81d5a31f"
+  }
+}

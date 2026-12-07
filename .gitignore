@@ -1,0 +1,45 @@
+# Python environments, caches, and build outputs
+/.venv/
+/.venv-*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+/.coverage
+/htmlcov/
+/build/
+/dist/
+
+# Node dependencies
+node_modules/
+
+# Local credentials and tool state
+/.env
+/.env.local
+/.env.*.local
+/.aws/
+/.codex/
+
+# Locally checked out upstream repositories and XPolicyLab aliases
+/third_party/abyssal-garden/
+/third_party/OceanSim/
+/third_party/RoboDojo/
+/third_party/XPolicyLab
+/XPolicyLab
+
+# Collected trajectories, camera recordings, and evaluation reports
+/datasets/
+/eval_result/
+
+# Scene meshes, textures, and generated simulation assets
+/assets/scenes/**/*.glb
+/assets/scenes/**/*.usd
+/assets/scenes/**/*.usda
+/assets/scenes/**/*.usdc
+/assets/scenes/**/textures/
+/assets/scenes/abyssal_garden/*.bin
+/assets/scenes/abyssal_garden/*.density
+/assets/scenes/abyssal_garden/source_meshes.json
+/assets/scenes/abyssal_garden/upstream_instances.json

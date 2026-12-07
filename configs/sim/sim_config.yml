@@ -1,0 +1,27 @@
+# AquaDojo Simulation & OceanSim Underwater Optics Configuration
+# Physics: 100 Hz (dt=0.01), Control & RGB capture: 20 Hz (decimation=5)
+decimation: 5
+dt: 0.01
+render_interval: 5
+max_episode_steps: 400
+device: "cuda:0"
+
+scene:
+  num_envs: 1
+  env_spacing: 40.0
+
+physics:
+  gravity: [0.0, 0.0, -9.81]
+  water_density: 1025.0
+  buoyancy_enabled: true
+  linear_drag_coeff: [2.2, 4.0, 4.0]
+  angular_drag_coeff: [1.0, 1.0, 0.8]
+  current_velocity: [0.0, 0.0, 0.0]
+
+oceansim:
+  enabled: true
+  attenuation_coeff: [0.45, 0.12, 0.08]
+  backscatter_color: [0.04, 0.22, 0.34]
+  turbidity: 0.25
+  max_visibility_m: 25.0
+  caustics_intensity: 0.35

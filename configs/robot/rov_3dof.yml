@@ -1,0 +1,47 @@
+# AquaDojo Unified 3-DOF Underwater ROV Preset
+# Action: [u_surge, u_heave, u_yaw] in [-1, 1] -> applied_wrench [Fx, 0, Fz, 0, 0, Tz]
+robot_name: "rov_3dof"
+embodiment_type: "underwater_rov_3dof"
+usd_path: "assets/robots/rov_3dof/rov_3dof.usd"
+
+mass_kg: 12.5
+dimensions_m: [0.48, 0.36, 0.28]
+neutral_buoyancy: true
+buoyancy_ratio: 1.0
+
+state_spec:
+  dim: 13
+  fields:
+    - pos_x
+    - pos_y
+    - pos_z
+    - quat_w
+    - quat_x
+    - quat_y
+    - quat_z
+    - vel_x
+    - vel_y
+    - vel_z
+    - ang_vel_x
+    - ang_vel_y
+    - ang_vel_z
+
+action_spec:
+  dim: 3
+  type: "thruster_3dof"
+  fields:
+    - u_surge
+    - u_heave
+    - u_yaw
+  max_thrust_n:
+    fx_max: 80.0
+    fz_max: 60.0
+  max_torque_nm:
+    tz_max: 20.0
+  normalized_range: [-1.0, 1.0]
+
+camera_mounts:
+  front_rgb:
+    parent_link: "base_link"
+    pos: [0.24, 0.0, 0.04]
+    ori_wxyz: [1.0, 0.0, 0.0, 0.0]

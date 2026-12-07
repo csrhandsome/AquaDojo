@@ -1,0 +1,18 @@
+{
+    "rov_3dof": {
+        "arm_dim": [3],
+        "ee_dim": [0],
+        "thruster_dim": 3,
+        "wrench_dim": 6,
+        "state_dim": 13,
+        "cameras": ["front_rgb"]
+    },
+    "rov_thruster": {
+        "arm_dim": [3],
+        "ee_dim": [0],
+        "thruster_dim": 3,
+        "wrench_dim": 6,
+        "state_dim": 13,
+        "cameras": ["front_rgb"]
+    }
+}

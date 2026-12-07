@@ -1,0 +1,12 @@
+{
+  "name": "@underwater-sim/threejs-exporter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Three.js procedural underwater scene to GLB exporter for Isaac Sim USD pipeline",
+  "dependencies": {
+    "pngjs": "^7.0.0",
+    "sharp": "^0.35.6",
+    "three": "^0.172.0"
+  }
+}

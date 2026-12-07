@@ -1,0 +1,22 @@
+{
+  "scene_name": "S02_coral_reef",
+  "glb_file": "S02_coral_reef.glb",
+  "replaced_shader_materials": 0,
+  "source_coordinate_up": "Y",
+  "preset": "S02_coral_reef",
+  "source_modules": [
+    "stillwater/src/terrain.js",
+    "stillwater/src/habitat.js",
+    "stillwater/src/life.js"
+  ],
+  "seed": 42,
+  "dropped_texture_maps": 114,
+  "limitations": [
+    "Static geometry snapshot; upstream GPU deformation, caustics and water shaders are not baked.",
+    "Bump maps and material onBeforeCompile modifications are not exported; texture mapping is approximate.",
+    "The scene layout is an initial asset composition and has not been validated for robot navigation."
+  ],
+  "source_revisions": {
+    "stillwater": "fd796a9bd9810adff047d1ab0a8386034cc08b3d"
+  }
+}

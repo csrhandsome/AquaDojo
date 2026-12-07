@@ -1,0 +1,22 @@
+# AquaDojo Forward Camera Configuration (20 Hz RGB)
+annotator:
+  common:
+    enabled: true
+    rgb_capture:
+      type: rgb
+      device: cpu
+  front_rgb:
+    enabled: true
+    rgb_capture:
+      type: rgb
+      device: cpu
+
+front_rgb:
+  camera:
+    type: Underwater_FPV
+    mesh: pinhole
+    resolution: [160, 120]
+    fov_deg: 90.0
+    clipping_range: [0.05, 100.0]
+    pos: [0.24, 0.0, 0.04]
+    ori: [0.0, 0.0, 0.0]

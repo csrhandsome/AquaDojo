@@ -1,0 +1,44 @@
+# AquaDojo v1 Benchmark & HDF5 VOA Data Collection Configuration
+benchmark_name: "AquaDojo-v1"
+version: "1.0.0"
+
+env:
+  sim_config: "configs/sim/sim_config.yml"
+  robot_config: "configs/robot/rov_3dof.yml"
+  camera_config: "configs/camera/camera_config.yml"
+  backend: "auto"  # "isaacsim" | "dryrun" | "auto"
+
+dataset:
+  train_seeds_per_task: 50
+  test_seeds_per_task: 20
+  smoke_seeds_per_task: 5
+  output_dir: "datasets/aquadojo_v1"
+  compression: "gzip"
+  compression_opts: 4
+
+eval:
+  max_steps: 400
+  goal_tolerance_m: 0.75
+  dimensions:
+    - basic
+    - avoidance
+    - grounding
+    - long_horizon
+    - robustness
+  metrics:
+    - success_rate
+    - spl
+    - task_progress
+    - collision_rate
+    - final_distance
+    - control_effort
+
+adapter:
+  type: "xpolicy"
+  host: "localhost"
+  port: 9999
+  protocol: "ws"
+  policy_name: "demo_policy"
+  env_cfg_type: "rov_3dof"
+  action_dim: 3
+  timeout_s: 30.0
