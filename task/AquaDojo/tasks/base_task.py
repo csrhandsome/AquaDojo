@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 import numpy as np
@@ -19,6 +19,20 @@ class SceneObject:
     radius: float = 0.5
     color_rgb: list[int] = field(default_factory=lambda: [255, 195, 45])
     collidable: bool = True
+    yaw_rad: float = 0.0
+
+
+@dataclass
+class TaskStage:
+    """Ordered stage. Observation stages require renderer visibility evidence."""
+
+    kind: str
+    position: list[float]
+    radius_m: float = 2.0
+    direction: list[float] | None = None
+    object_name: str | None = None
+    hold_steps: int = 1
+    viewpoint: list[float] | None = None
 
 
 @dataclass
@@ -42,6 +56,7 @@ class TaskInstance:
     variable_current: bool = False
     max_steps: int = 400
     goal_tolerance_m: float = 0.75
+    stages: list[TaskStage] = field(default_factory=list)
 
     def to_env_config(self) -> dict[str, Any]:
         """Serialize layout into environment config dictionary."""
@@ -62,6 +77,7 @@ class TaskInstance:
             "variable_current": self.variable_current,
             "max_steps": self.max_steps,
             "goal_tolerance_m": self.goal_tolerance_m,
+            "stages": [asdict(stage) for stage in self.stages],
             "obstacles": [{"name": o.name, "pos": o.pos, "radius": o.radius} for o in self.objects if o.collidable],
         }
 

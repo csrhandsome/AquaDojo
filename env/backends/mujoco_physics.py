@@ -1,6 +1,7 @@
 """MuJoCo 3-DOF ROV dynamics in the AquaDojo Z-up coordinate frame."""
 from __future__ import annotations
 
+import json
 import math
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -31,8 +32,18 @@ class MujocoPhysics:
                 ET.SubElement(world, "geom", name=f"obstacle_{i}", type="sphere", size=str(obj.radius),
                               pos=" ".join(map(str, obj.pos)), friction="0.7 0.005 0.0001")
         self.terrain_bounds = None
+        self.scene_instances_available = bool(terrain_path is not None and
+                                              Path(terrain_path).with_name('upstream_instances.json').exists())
+        self.scene_ship_mesh_available = bool(terrain_path is not None and
+                                              Path(terrain_path).with_name('source_meshes.json').exists())
         if terrain_path is not None:
             self.terrain_bounds = self._add_terrain(world, instance, Path(terrain_path))
+            self.scene_rock_count, self.scene_prop_count = self._add_scene_rocks(world, instance, Path(terrain_path))
+            self.scene_ship_proxy = self._add_scene_ship(root, world, instance, Path(terrain_path))
+        else:
+            self.scene_rock_count = 0
+            self.scene_prop_count = 0
+            self.scene_ship_proxy = False
         robot = ET.SubElement(world, "body", name="rov", pos=" ".join(map(str, instance.start_pos)))
         ET.SubElement(robot, "freejoint")
         ET.SubElement(robot, "geom", name="rov_geom", type="box", size="0.24 0.18 0.14", mass=str(mass))
@@ -45,12 +56,80 @@ class MujocoPhysics:
         self.rov_geom = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "rov_geom")
 
     @staticmethod
+    def _add_scene_ship(root, world, instance, terrain_path):
+        """Approximate the native ship with a convex hull in world coordinates."""
+        mesh_path = terrain_path.with_name('source_meshes.json')
+        instance_path = terrain_path.with_name('upstream_instances.json')
+        if not mesh_path.exists() or not instance_path.exists():
+            return False
+        points = np.asarray([instance.start_pos, instance.goal_pos] + instance.waypoints)
+        low = points.min(axis=0) - [5., 5., 3.]
+        high = points.max(axis=0) + [5., 5., 3.]
+        ship_low = np.array([51.2, -31.5, 13.5])
+        ship_high = np.array([66., 12.3, 35.3])
+        if np.any(high < ship_low) or np.any(low > ship_high):
+            return False
+        with mesh_path.open() as handle:
+            vertices = np.asarray(json.load(handle)['ship']['p'], dtype=float).reshape(-1, 3)
+        with instance_path.open() as handle:
+            source = json.load(handle)
+        index, count = source['ranges'][11]
+        if count != 1:
+            raise ValueError('Expected exactly one native ship instance')
+        row = np.asarray(source['solids'], dtype=float).reshape(-1, 12)[index]
+        x, y, z, w = row[4:8]
+        rotation = np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)],
+                             [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)],
+                             [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
+        rotated = (vertices * row[3]) @ rotation.T
+        converted = rotated[:, [0, 2, 1]] * [1., -1., 1.]
+        # Exact duplicate vertices are unnecessary for a convex hull.
+        converted = np.unique(np.round(converted, 5), axis=0)
+        asset = ET.SubElement(root, 'asset')
+        ET.SubElement(asset, 'mesh', name='scene_ship_hull', maxhullvert='128',
+                      vertex=' '.join(f'{value:.5f}' for value in converted.flat))
+        pos = [row[0], -row[2], row[1]+45.]
+        ET.SubElement(world, 'geom', name='scene_ship', type='mesh', mesh='scene_ship_hull',
+                      pos=' '.join(map(str, pos)))
+        return True
+
+    @staticmethod
+    def _add_scene_rocks(world, instance, terrain_path):
+        """Add spherical proxies for nearby native rocks, sponges, and corals."""
+        path = terrain_path.with_name('upstream_instances.json')
+        if not path.exists():
+            return 0, 0
+        with path.open() as handle:
+            source = json.load(handle)
+        instances = np.asarray(source['solids'], dtype=float).reshape(-1, 12)
+        groups = source['ranges'][:4]
+        solids = np.concatenate([instances[start:start+count] for start, count in groups if count])
+        chunks = [np.asarray(v, dtype=float).reshape(-1, 12) for v in source['chunks'][:6] if v]
+        props = [np.asarray(v, dtype=float).reshape(-1, 12) for v in source['props'] if v]
+        points = np.asarray([instance.start_pos, instance.goal_pos] + instance.waypoints)
+        low = points.min(axis=0) - [6., 6., 4.]
+        high = points.max(axis=0) + [6., 6., 4.]
+        counts = []
+        for kind, groups in [('rock', [solids] + chunks), ('prop', props)]:
+            rows = np.concatenate(groups) if groups else np.empty((0, 12))
+            rows = rows[rows[:, 3] >= .5]
+            positions = np.column_stack((rows[:, 0], -rows[:, 2], rows[:, 1]+45.))
+            radii = rows[:, 3] * (1.15 if kind == 'rock' else 1.4)
+            selected = np.all(positions+radii[:, None] >= low, axis=1) & np.all(
+                positions-radii[:, None] <= high, axis=1)
+            for i in np.flatnonzero(selected):
+                ET.SubElement(world, 'geom', name=f'scene_{kind}_{i}', type='sphere',
+                              pos=' '.join(map(str, positions[i])), size=str(radii[i]))
+            counts.append(int(selected.sum()))
+        return tuple(counts)
+
+    @staticmethod
     def _add_terrain(world, instance, path):
         # Samples are spaced at 0.75 m, in source x/y/z order; the raw file
         # is indexed [source z, source y, source x]. Occupied samples become
         # boxes centered on those samples; consecutive x cells are merged.
         spacing = .75
-        points = np.asarray([instance.start_pos, instance.goal_pos] + [o.pos for o in instance.objects])
+        points = np.asarray([instance.start_pos, instance.goal_pos] + instance.waypoints + [o.pos for o in instance.objects])
         low = points.min(axis=0) - np.array([5., 5., 3.])
         high = points.max(axis=0) + np.array([5., 5., 3.])
         def indices(lo, hi, origin, size):
@@ -76,12 +155,22 @@ class MujocoPhysics:
 
     def contacts(self):
         result = set()
-        for contact in self.data.contact[:self.data.ncon]:
-            if self.rov_geom not in (contact.geom1, contact.geom2):
-                continue
+        contacts = self.data.contact[:self.data.ncon]
+        robot_contacts = np.flatnonzero((contacts.geom1 == self.rov_geom) | (contacts.geom2 == self.rov_geom))
+        for index in robot_contacts:
+            contact = contacts[index]
             other = contact.geom2 if contact.geom1 == self.rov_geom else contact.geom1
             name = self.mj.mj_id2name(self.model, self.mj.mjtObj.mjOBJ_GEOM, other) or ''
-            result.add('terrain' if name.startswith('terrain_') else 'task_object')
+            if name.startswith('terrain_'):
+                result.add('terrain')
+            elif name.startswith('scene_rock_'):
+                result.add('scene_rock')
+            elif name.startswith('scene_prop_'):
+                result.add('scene_prop')
+            elif name == 'scene_ship':
+                result.add('scene_ship')
+            else:
+                result.add('task_object')
         return result
 
     def state(self):

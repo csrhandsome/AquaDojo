@@ -38,9 +38,4 @@ node scripts/AquaDojo/export_abyssal_meshes.mjs
 .venv/bin/python scripts/AquaDojo/build_abyssal_usd.py --full
 ```
 
-In Isaac Sim:
-
-```bash
-.venv-isaac/bin/python scripts/AquaDojo/collect_isaac_smoke.py --abyssal-garden \
-  --task avoid_single_rock --seed 0 --steps 500 --out-dir datasets/isaac_t05_abyssal_new
-```
+The historical Isaac T05 collection entry point and task definitions were removed when the project moved to long-route pilots.

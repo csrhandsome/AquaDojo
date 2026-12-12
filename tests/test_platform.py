@@ -11,25 +11,19 @@ import trimesh
 from converter.glb_to_usd import convert_glb_to_usd
 from env.environment.underwater_env import UnderwaterNavEnv
 from env.planner_manager.astar_3d import plan_path_3d
-from src.data_collection.hdf5_writer import load_aquadojo_episode
 from src.eval_client.adapters.base import BaseAdapter, UnderwaterObservation
 from src.eval_client.adapters.registry import create_adapter
 from src.eval_client.adapters.xpolicy_adapter import XPolicyAdapter, load_robot_thruster_dim
-from src.eval_client.evaluation.evaluator import run_aquadojo_suite
 from task.AquaDojo.tasks.registry import list_tasks, list_tasks_by_dimension
 
 
-def test_20_tasks_across_5_dimensions_and_seed_control() -> None:
+def test_long_route_pilots_are_seeded() -> None:
     tasks = list_tasks()
     assert len(tasks) == 20
-    by_dim = list_tasks_by_dimension()
-    assert set(by_dim.keys()) == {"basic", "avoidance", "grounding", "long_horizon", "robustness"}
-    for dim, names in by_dim.items():
-        assert len(names) == 4, f"Expected 4 tasks in {dim}"
-
+    assert all(len(names) == 4 for names in list_tasks_by_dimension().values())
     env = UnderwaterNavEnv(backend="dryrun")
-    obs_a = env.reset(task="navigate_coral_field", seed=42)
-    obs_b = env.reset(task="navigate_coral_field", seed=42)
+    obs_a = env.reset(task="canyon_pilot", seed=2)
+    obs_b = env.reset(task="canyon_pilot", seed=2)
     assert np.allclose(obs_a.state, obs_b.state)
     assert "front_rgb" in obs_a.vision
 
@@ -97,28 +91,3 @@ def test_xpolicy_action_chunk_and_reset() -> None:
 def test_isaac_backend_fails_explicitly() -> None:
     with pytest.raises(NotImplementedError, match="not implemented"):
         UnderwaterNavEnv(backend="isaacsim")
-
-
-def test_aquadojo_hdf5_collection_and_eval(tmp_path: Path) -> None:
-    report = run_aquadojo_suite(
-        task_names=[
-            "move_forward",
-            "avoid_single_rock",
-            "find_color_target",
-            "visit_two_waypoints",
-            "cross_current_navigation",
-        ],
-        seeds=[0, 1],
-        collect_hdf5=True,
-        hdf5_dir=tmp_path / "aquadojo_h5",
-        use_expert_planner=True,
-    )
-    assert report["total_episodes"] == 10
-    assert report["overall_score"]["success_rate"] >= 0.6
-
-    ep = load_aquadojo_episode(report["episodes"][0]["hdf5_path"])
-    assert ep["front_rgb"].ndim == 4
-    assert ep["state"].shape[1] == 13
-    assert ep["action"].shape[1] == 3
-    assert ep["applied_wrench"].shape[1] == 6
-    assert "language_instruction" in ep["metadata"]

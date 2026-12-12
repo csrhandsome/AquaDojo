@@ -92,6 +92,11 @@ class PathFollower:
         v = b-a
         t = np.clip(np.dot(pos[:2]-a, v)/max(np.dot(v,v),1e-12), 0, 1)
         self.progress = max(self.progress, self.cumulative[idx] + t*self.lengths[idx])
+        # On a sharp bend the vehicle can reach the waypoint without its
+        # projection ever passing the end plane. Advance once it is close in
+        # 3D, otherwise the lookahead can make it circle the corner forever.
+        if idx < len(self.lengths)-1 and np.linalg.norm(pos - self.path[idx+1]) < 1.2:
+            self.progress = max(self.progress, self.cumulative[idx+1])
         target_s = min(self.progress+self.lookahead, self.cumulative[-1])
         j = min(np.searchsorted(self.cumulative[1:], target_s, side='right'), len(self.lengths)-1)
         frac = (target_s-self.cumulative[j])/max(self.lengths[j],1e-12)
@@ -127,6 +132,23 @@ class AbyssalDensityMap:
         ix = np.rint((xyz[..., 0] + 192) / 0.75).astype(int)
         iy = np.rint((xyz[..., 2] - 45 + 56) / 0.75).astype(int)
         iz = np.rint((-xyz[..., 1] + 192) / 0.75).astype(int)
+        if np.any((ix < 0) | (ix >= 512) | (iy < 0) | (iy >= 80) | (iz < 0) | (iz >= 512)):
+            return False
+        return bool(np.all(self.grid[iz, iy, ix] <= 0))
+
+    def segment_clear_3d(self, a, b):
+        """Check a sloped segment along its actual height, not a fixed slice."""
+        a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+        if a.shape != (3,) or b.shape != (3,):
+            raise ValueError('3D segment endpoints must each have three coordinates')
+        n = max(2, int(np.ceil(np.linalg.norm(b-a) / .2)) + 1)
+        line = a[None, :] + np.linspace(0, 1, n)[:, None] * (b-a)[None, :]
+        offsets = np.array([(x, y, z) for x in (-self.radius, 0, self.radius)
+                            for y in (-self.radius, 0, self.radius) for z in (-.25, 0, .25)])
+        xyz = line[:, None, :] + offsets[None, :, :]
+        ix = np.rint((xyz[..., 0] + 192) / .75).astype(int)
+        iy = np.rint((xyz[..., 2] + 11) / .75).astype(int)
+        iz = np.rint((-xyz[..., 1] + 192) / .75).astype(int)
         if np.any((ix < 0) | (ix >= 512) | (iy < 0) | (iy >= 80) | (iz < 0) | (iz >= 512)):
             return False
         return bool(np.all(self.grid[iz, iy, ix] <= 0))

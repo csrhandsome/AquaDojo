@@ -1,84 +1,62 @@
-"""AquaDojo 20-Task Registry across 5 Capability Dimensions."""
+"""Registry of the twenty experimental long-route candidates.
 
+These candidate routes do not yet implement the v2 benchmark success rules.
+"""
 from __future__ import annotations
 
-from task.AquaDojo.tasks.avoidance.tasks import (
-    AvoidSingleRockTask,
-    GoOverObstacleTask,
-    NavigateCoralFieldTask,
-    PassNarrowGapTask,
-)
-from task.AquaDojo.tasks.base_task import BaseUnderwaterTask
-from task.AquaDojo.tasks.basic.tasks import (
-    AscendToTargetTask,
-    DescendToTargetTask,
-    MoveForwardTask,
-    TurnAndApproachTask,
-)
-from task.AquaDojo.tasks.grounding.tasks import (
-    CompositionalTargetTask,
-    FindColorTargetTask,
-    FindObjectTargetTask,
-    SpatialTargetTask,
-)
-from task.AquaDojo.tasks.long_horizon.tasks import (
-    FollowPipelineTask,
-    InspectAndReturnTask,
-    MultiStageNavigationTask,
-    VisitTwoWaypointsTask,
-)
-from task.AquaDojo.tasks.robustness.tasks import (
-    CrossCurrentNavigationTask,
-    LowLightNavigationTask,
-    LowVisibilityNavigationTask,
-    VariableCurrentNavigationTask,
-)
 
-TASK_REGISTRY: dict[str, type[BaseUnderwaterTask]] = {
-    "move_forward": MoveForwardTask,
-    "turn_and_approach": TurnAndApproachTask,
-    "ascend_to_target": AscendToTargetTask,
-    "descend_to_target": DescendToTargetTask,
-    "avoid_single_rock": AvoidSingleRockTask,
-    "navigate_coral_field": NavigateCoralFieldTask,
-    "pass_narrow_gap": PassNarrowGapTask,
-    "go_over_obstacle": GoOverObstacleTask,
-    "find_color_target": FindColorTargetTask,
-    "find_object_target": FindObjectTargetTask,
-    "spatial_target": SpatialTargetTask,
-    "compositional_target": CompositionalTargetTask,
-    "visit_two_waypoints": VisitTwoWaypointsTask,
-    "follow_pipeline": FollowPipelineTask,
-    "inspect_and_return": InspectAndReturnTask,
-    "multi_stage_navigation": MultiStageNavigationTask,
-    "low_visibility_navigation": LowVisibilityNavigationTask,
-    "low_light_navigation": LowLightNavigationTask,
-    "cross_current_navigation": CrossCurrentNavigationTask,
-    "variable_current_navigation": VariableCurrentNavigationTask,
+class PilotTask:
+    def __init__(self, task_id: str, name: str, dimension: str):
+        self.task_id = task_id
+        self.task_name = name
+        self.dimension = dimension
+
+    def generate(self, seed: int):
+        from task.AquaDojo.tasks.long_route_pilot import make_pilot
+
+        instance, _ = make_pilot(self.task_id, seed)
+        instance.task_name = self.task_name
+        instance.dimension = self.dimension
+        return instance
+
+
+_PILOTS = {
+    'canyon_pilot': ('T01', 'basic'),
+    'turn_pilot': ('T02', 'basic'),
+    'ascent_pilot': ('T03', 'basic'),
+    'descent_pilot': ('T04', 'basic'),
+    'pillar_pilot': ('T05', 'avoidance'),
+    'kelp_pilot': ('T06', 'avoidance'),
+    'sponge_canyon_pilot': ('T07', 'avoidance'),
+    'over_wreck_pilot': ('T08', 'avoidance'),
+    'color_search_pilot': ('T09', 'grounding'),
+    'object_search_pilot': ('T10', 'grounding'),
+    'spatial_search_pilot': ('T11', 'grounding'),
+    'wreck_search_pilot': ('T12', 'grounding'),
+    'two_station_pilot': ('T13', 'long_horizon'),
+    'pipeline_pilot': ('T14', 'long_horizon'),
+    'wreck_return_pilot': ('T15', 'long_horizon'),
+    'regional_crossing_pilot': ('T16', 'long_horizon'),
+    'turbid_canyon_pilot': ('T17', 'robustness'),
+    'low_light_pilot': ('T18', 'robustness'),
+    'cross_current_pilot': ('T19', 'robustness'),
+    'current_route_pilot': ('T20', 'robustness'),
 }
 
 
 def list_tasks() -> list[str]:
-    """Return all 20 registered AquaDojo task names in T01..T20 order."""
-    return list(TASK_REGISTRY.keys())
+    return list(_PILOTS)
 
 
 def list_tasks_by_dimension() -> dict[str, list[str]]:
-    """Group all 20 tasks by their 5 capability dimensions."""
-    grouped: dict[str, list[str]] = {
-        "basic": [],
-        "avoidance": [],
-        "grounding": [],
-        "long_horizon": [],
-        "robustness": [],
-    }
-    for name, cls in TASK_REGISTRY.items():
-        grouped[cls.dimension].append(name)
-    return grouped
+    dimensions = {name: [] for name in ('basic', 'avoidance', 'grounding', 'long_horizon', 'robustness')}
+    for name, (_, dimension) in _PILOTS.items():
+        dimensions[dimension].append(name)
+    return dimensions
 
 
-def get_task(task_name: str) -> BaseUnderwaterTask:
-    """Instantiate a task generator by name."""
-    if task_name not in TASK_REGISTRY:
-        raise KeyError(f"Unknown AquaDojo task {task_name!r}")
-    return TASK_REGISTRY[task_name]()
+def get_task(task_name: str) -> PilotTask:
+    if task_name not in _PILOTS:
+        raise KeyError(f'Unknown long-route pilot {task_name!r}; available: {list_tasks()}')
+    task_id, dimension = _PILOTS[task_name]
+    return PilotTask(task_id, task_name, dimension)

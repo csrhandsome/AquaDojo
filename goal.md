@@ -1,46 +1,49 @@
 # AquaDojo 项目目标
 
-以 MuJoCo 物理和 Abyssal Garden WebGPU 渲染为优先架构。当前实现与限制见 [README](README.md)。以下任务和数据规范是目标，尚未全部在新后端验证。
+使用 MuJoCo 物理和 Abyssal Garden WebGPU 构建水下长程视觉语言导航环境。20 项重新设计方案、场景依据、验收条件及当前限制见 [任务设计 v2](docs/abyssal_garden_tasks_v2.md)，可运行内容和生成 MP4 的方法见 [README](README.md)。
 
-## 三、20 个 Task、机器人接口与 HDF5 规范
+## 当前重点：用多 seed 测试改进长程运动规划
 
-### 1. 5 大能力维度 × 4 任务 = 20 Tasks（`task/AquaDojo/tasks/`）
-- **Dimension 1: Basic Navigation**（`move_forward`, `turn_and_approach`, `ascend_to_target`, `descend_to_target`）
-- **Dimension 2: Obstacle Avoidance**（`avoid_single_rock`, `navigate_coral_field`, `pass_narrow_gap`, `go_over_obstacle`）
-- **Dimension 3: Visual Grounding**（`find_color_target`, `find_object_target`, `spatial_target`, `compositional_target`）——同场景同起点，依赖语言指令区分目标与轨迹
-- **Dimension 4: Long-Horizon**（`visit_two_waypoints`, `follow_pipeline`, `inspect_and_return`, `multi_stage_navigation`）
-- **Dimension 5: Robustness**（`low_visibility_navigation`, `low_light_navigation`, `cross_current_navigation`, `variable_current_navigation`）
+T01–T20 已有候选路线。先定位专家在不同布局、转弯、观察和水流条件下的失败原因，稳定后再扩大采集。到达航点、通过阶段检查和完整任务成功分开记录。任务语义与碰撞覆盖验收前，保留 `benchmark_success=null`。
 
-### 2. 统一水下机器人（`configs/robot/rov_3dof.yml`）
-- **Action (3-D)**：$a_t = [u_{\mathrm{surge}}, u_{\mathrm{heave}}, u_{\mathrm{yaw}}] \in [-1, 1]^3$
-  - 物理推力/力矩映射：$F_x = u_{\mathrm{surge}} F_{x,\max}$，$F_z = u_{\mathrm{heave}} F_{z,\max}$，$\tau_z = u_{\mathrm{yaw}} \tau_{z,\max}$
-- **State (13-D)**：`pos_xyz(3) + quat_wxyz(4) + lin_vel(3) + ang_vel(3)`（训练 VLA 时可按需屏蔽目标真值，仅保留本体可观测量）
-- **Camera (1 路前视)**：`front_rgb`（20 Hz）
+### P0 · 建立可复现的基线
 
-### 3. HDF5 数据格式（`src/data_collection/hdf5_writer.py`）
-```text
-episode_000001.hdf5
-├── observations/
-│   ├── images/front_rgb   [T, H, W, 3]
-│   ├── state              [T, 13]
-│   └── depth              [T, H, W] (可选)
-├── action                 [T, 3]
-├── applied_wrench         [T, 6]
-├── timestamp              [T]
-├── reward                 [T]
-├── done                   [T]
-└── metadata/              (task_id, scene_id, seed, language_instruction, start_pose, goal_pose, environment_config, success)
-```
+- [ ] 统一 20 个任务的有效版本。按任务、seed、布局、代码版本和尝试编号记录结果，保留失败与重试历史，明确最终采用的轨迹。
+- [ ] 核对 seed 0、1、2 共 60 条路线，补齐 WebGPU 真实视觉验证。假定目标可见的物理预检单独统计。
+- [ ] 每个任务固定 50 个 seed，共 1,000 次物理预检。按任务和阶段报告首次成功率、碰撞率、超时率、最小间距、跟踪误差、路径长度及重规划次数。保留失败 seed 用于回归测试。
+- [ ] 区分布局不可行、找不到路径、跟踪偏离、碰撞、方向门漏过、观察失败、终点驻留不足和渲染异常。单独报告布局拒绝率，避免重采样掩盖问题。
 
-### 4. 统一评测指标（`src/eval_client/evaluation/evaluator.py`）
-- `Success Rate ↑`、`SPL ↑`、`Task Progress ↑`、`Collision Rate ↓`、`Final Distance ↓`、`Control Effort ↓`
-- 按 5 个能力维度分别统计并取平均分；兼容 `BaseAdapter` 与 `XPolicyAdapter`（`XPolicyLab` WebSocket / 本地策略）。
+### P1 · 优化 Motion Planning Expert
 
----
+- [ ] 将任务阶段、路径规划、轨迹跟踪和采集逻辑分离。每次修改后重跑相同 seed，比较各任务结果。
+- [ ] 优先修复高频失败。按机器人外形预留安全距离，检查海床、岩石、沉船和物体代理。路径平滑后复检整段轨迹。
+- [ ] 在平面规划基础上加入高度与海床间距约束，必要时使用局部三维搜索。改进急转弯减速、水流补偿、偏航恢复和卡住后的局部重规划。
+- [ ] 为观察阶段采样可达视点，检查视角、遮挡与驻留时间。恢复后继续当前阶段，禁止跳过方向门或观察目标。
+- [ ] 初步扩量门槛为物理预检总体成功率 ≥95%、单任务 ≥90%、真实视觉阶段通过率 ≥90%。分别报告样本量和分母，另用未参与调参的 seed 复测。
 
-## 待完成工作
+### P1 · 深海画面验收
 
-- 在支持 WebGPU 的服务器验证固定时间渲染、采集和 HDF5 对齐。
-- 将地形和任务物体的碰撞几何与视觉场景对齐，并验证接触统计。
-- 逐步适配 20 个任务、多 seed 规划和语言条件，接入策略闭环评测。
-- 完成训练与测试 seed 隔离、数据质量验证及规模化采集。
+- [ ] **正式 RGB、训练视频和评测视野中禁止出现黄色目标球、彩色航点、方向箭头、调试线框或其他导航提示。** 航点、方向门和终点范围仅用于内部规划与判定。调试可视化单独输出。
+- [ ] 需要观察的目标使用符合深海场景的实体与地标，如沉船、岩壁、管线或海底设备。同步核对指令、资产、碰撞代理与可见性检测，避免移除标记后任务失去可识别目标。
+- [ ] 抽查每个任务的起点、转弯、近距离观察和终点画面，检查穿模、悬浮物、遮挡与提示泄漏。用真实 WebGPU 画面验收。
+
+### P2 · 采集与质量控制
+
+- [ ] 保存 100 Hz 物理状态和控制、20 Hz 前视 RGB、时间戳、帧与动作对应关系、指令和随机化参数。专家路径、阶段和目标真值独立保存，避免泄漏给策略。
+- [ ] 先验证离线回放与在线执行的姿态、画面和阶段结果是否一致。可复现的轨迹采用 CPU 并行物理预检和本机 RTX 4070 Laptop 的 WebGPU 回放渲染。依赖实时视觉决策的阶段保留在线验证。
+- [ ] 实测本机 WebGPU 端到端吞吐量、峰值显存和单条存储量，包含隐藏目标差分与编码开销。按实测结果决定并发及采集周期，20 Hz 仅表示采样频率。
+- [ ] 支持断点续采、失败归档、去重和自动质检。拒收非法碰撞、越界、阶段缺失、视频损坏、时间戳异常或动作错位的轨迹。
+
+### P2 · 独立 LeRobot v3 转换环境
+
+- [ ] 在 `converter/lerobotv3/` 独立管理 Python 环境与依赖锁文件，供离线转换和读回验收使用，保持仿真环境独立。
+- [ ] 以 [LeRobot 官方 Dataset v3 文档](https://huggingface.co/docs/lerobot/lerobot-dataset-v3) 和对应版本官方写入器为准，将通过质检的中间轨迹与视频转换为最终 LeRobotDataset v3 数据集。
+- [ ] **多个 episode 共享 Parquet 分片，达到配置的文件大小阈值后滚动写入下一文件。** 禁止按 episode 单独创建 Parquet。视频按官方规则分片，维护 episode 的行区间、视频时间范围、任务索引、特征定义与统计信息。
+- [ ] 验证同一分片包含多个 episode、达到阈值后跨文件切换、末尾未满分片正常落盘。用官方读取器抽检分片边界前后的首末帧、动作、状态、指令及视频同步。
+
+### P3 · 数据规模与评测
+
+- [ ] **400 条**（每任务 20 条）：跑通采集、质检、格式转换与读回。
+- [ ] **2,000 条**（每任务 100 条）：形成首版训练集，验证行为克隆基线和数据多样性。
+- [ ] **10,000 条**（每任务 500 条）：根据学习曲线与覆盖缺口扩量。优先增加几何布局、绕行方向、起终点、高度、观察视点及水流差异，分别统计独立物理轨迹与视觉变体。
+- [ ] 扩量前按布局与轨迹来源冻结训练、验证、同分布测试及分布外测试划分。同源视觉变体不得跨集合。固定独立闭环评测配置，分别报告布局、视觉、动力学与语言泛化。单张海床地图上的结果仅支持图内泛化结论。
